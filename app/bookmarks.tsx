@@ -1,6 +1,6 @@
 // app/bookmarks.tsx
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -22,6 +22,7 @@ import { typography } from '../src/shared/theme/typography';
 import { StarBadge } from '../src/shared/components/StarBadge';
 import { EmptyState } from '../src/shared/components/EmptyState';
 import { ThemeToggleButton } from '../src/shared/components/ThemeToggleButton';
+import { useAtelierStore } from '../src/shared/services/atelierConfig';
 import { useBookmarksStore } from '../src/features/bookmarks';
 import { quranRepository } from '../src/features/quran';
 import type { Bookmark } from '../src/features/quran';
@@ -30,6 +31,17 @@ export default function BookmarksScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const bookmarksEnabled = useAtelierStore((s) => s.isModuleEnabled('bookmarks', true));
+
+  useEffect(() => {
+    if (!bookmarksEnabled) {
+      router.replace('/');
+    }
+  }, [bookmarksEnabled, router]);
+
+  if (!bookmarksEnabled) {
+    return null;
+  }
 
   const bookmarks = useBookmarksStore((s) => s.bookmarks);
   const removeBookmark = useBookmarksStore((s) => s.removeBookmark);

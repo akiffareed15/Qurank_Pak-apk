@@ -22,24 +22,42 @@ export const HomeTile: React.FC<HomeTileProps> = ({
   badge,
   onPress,
 }) => {
-  const { isDark } = useTheme();
+  const {
+    isDark,
+    colors,
+    typographyTokens,
+    shapeTokens,
+    elevationStyle,
+    hasRemoteTheme,
+  } = useTheme();
 
-  // Dynamic Theme Palette
-  const tileBg = isDark ? 'rgba(9, 32, 23, 0.88)' : 'rgba(255, 255, 255, 0.95)';
-  const tileBorder = isDark ? 'rgba(218, 165, 32, 0.42)' : 'rgba(13, 102, 70, 0.32)';
-  const outerHaloBg = isDark ? 'rgba(61, 184, 138, 0.12)' : 'rgba(13, 102, 70, 0.08)';
-  const innerIconBg = isDark ? 'rgba(61, 184, 138, 0.22)' : 'rgba(13, 102, 70, 0.14)';
-  const iconColor = isDark ? '#3DB88A' : '#064229';
-  const textColor = isDark ? '#FFFFFF' : '#042317';
-  const textMutedColor = isDark ? '#A0B9AE' : '#2D4B3E';
+  const scaleFactor = typographyTokens.fontScaleRatio;
+  const headingScaleRatio = typographyTokens.scale / 1.2;
 
-  const badgeBg = isDark ? 'rgba(218, 165, 32, 0.18)' : 'rgba(13, 102, 70, 0.12)';
-  const badgeBorder = isDark ? 'rgba(218, 165, 32, 0.45)' : 'rgba(13, 102, 70, 0.28)';
-  const badgeTextColor = isDark ? '#E5C158' : '#064229';
+  // Dynamic Theme Palette synced with Atelier surface, text, typography, shape & elevation
+  const tileBg = hasRemoteTheme
+    ? colors.card
+    : isDark
+      ? 'rgba(9, 32, 23, 0.88)'
+      : 'rgba(255, 255, 255, 0.95)';
+  const tileBorder = colors.border;
+  const outerHaloBg = colors.surfaceVariant;
+  const innerIconBg = hasRemoteTheme
+    ? colors.card
+    : isDark
+      ? 'rgba(61, 184, 138, 0.22)'
+      : 'rgba(13, 102, 70, 0.14)';
+  const iconColor = colors.primary;
+  const textColor = colors.text;
+  const textMutedColor = colors.textMuted;
 
-  const arrowBg = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(13, 102, 70, 0.08)';
-  const arrowBorder = isDark ? 'rgba(218, 165, 32, 0.35)' : 'rgba(13, 102, 70, 0.22)';
-  const arrowColor = isDark ? '#E5C158' : '#064229';
+  const badgeBg = colors.surfaceVariant;
+  const badgeBorder = colors.border;
+  const badgeTextColor = isDark ? colors.secondary : colors.primary;
+
+  const arrowBg = colors.surfaceVariant;
+  const arrowBorder = colors.border;
+  const arrowColor = isDark ? colors.secondary : colors.primary;
 
   return (
     <AnimatedPressable
@@ -49,19 +67,27 @@ export const HomeTile: React.FC<HomeTileProps> = ({
         {
           backgroundColor: tileBg,
           borderColor: tileBorder,
+          borderRadius: shapeTokens.radiusLg,
           shadowColor: isDark ? '#000000' : '#042317',
+          ...elevationStyle,
         },
       ]}
     >
       {/* Top Row: Double-layer icon on left, counter badge or arrow on right */}
       <View style={styles.topRow}>
-        <View style={[styles.outerHalo, { backgroundColor: outerHaloBg }]}>
+        <View
+          style={[
+            styles.outerHalo,
+            { backgroundColor: outerHaloBg, borderRadius: shapeTokens.radiusMd },
+          ]}
+        >
           <View
             style={[
               styles.innerIconBadge,
               {
                 backgroundColor: innerIconBg,
                 borderColor: tileBorder,
+                borderRadius: shapeTokens.radiusSm,
               },
             ]}
           >
@@ -73,10 +99,23 @@ export const HomeTile: React.FC<HomeTileProps> = ({
           <View
             style={[
               styles.counterBadge,
-              { backgroundColor: badgeBg, borderColor: badgeBorder },
+              {
+                backgroundColor: badgeBg,
+                borderColor: badgeBorder,
+                borderRadius: shapeTokens.radiusSm,
+              },
             ]}
           >
-            <Text style={[styles.badgeText, { color: badgeTextColor }]}>
+            <Text
+              style={[
+                styles.badgeText,
+                {
+                  color: badgeTextColor,
+                  fontFamily: typographyTokens.fontFamily,
+                  fontSize: Math.round(11 * scaleFactor * 10) / 10,
+                },
+              ]}
+            >
               {badge}
             </Text>
           </View>
@@ -84,7 +123,11 @@ export const HomeTile: React.FC<HomeTileProps> = ({
           <View
             style={[
               styles.arrowContainer,
-              { backgroundColor: arrowBg, borderColor: arrowBorder },
+              {
+                backgroundColor: arrowBg,
+                borderColor: arrowBorder,
+                borderRadius: shapeTokens.radiusMd,
+              },
             ]}
           >
             <Ionicons name="arrow-forward" size={13} color={arrowColor} />
@@ -94,11 +137,29 @@ export const HomeTile: React.FC<HomeTileProps> = ({
 
       {/* Bottom Text Area with Clean Hierarchy */}
       <View style={styles.textContainer}>
-        <Text style={[styles.title, { color: textColor }]} numberOfLines={1}>
+        <Text
+          style={[
+            styles.title,
+            {
+              color: textColor,
+              fontFamily: typographyTokens.headingFamily,
+              fontWeight: typographyTokens.headingWeight,
+              fontSize: Math.round(16 * scaleFactor * headingScaleRatio * 10) / 10,
+            },
+          ]}
+          numberOfLines={1}
+        >
           {title}
         </Text>
         <Text
-          style={[styles.subtitle, { color: textMutedColor }]}
+          style={[
+            styles.subtitle,
+            {
+              color: textMutedColor,
+              fontFamily: typographyTokens.fontFamily,
+              fontSize: Math.round(12.5 * scaleFactor * 10) / 10,
+            },
+          ]}
           numberOfLines={1}
         >
           {subtitle}

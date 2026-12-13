@@ -29,6 +29,7 @@ import Svg, {
   Rect,
 } from 'react-native-svg';
 import { typography } from '../theme/typography';
+import { resolveSplashDurationMs, useAtelierStore } from '../services/atelierConfig';
 
 const PROGRESS_TRACK_WIDTH = 236;
 
@@ -203,6 +204,10 @@ export const AppSplashScreen: React.FC<AppSplashScreenProps> = ({
   onAnimationComplete,
   isReady,
 }) => {
+  const splashDurationMs = useAtelierStore((s) => resolveSplashDurationMs(s.config));
+  const splashTagline = useAtelierStore((s) =>
+    s.resolveFlowText(s.config.flow?.splash?.tagline),
+  );
   // Use physical screen dimensions (including navigation bar) for 100% full bleed
   const screenDimensions = Dimensions.get('screen');
   const windowDimensions = Dimensions.get('window');
@@ -283,10 +288,10 @@ export const AppSplashScreen: React.FC<AppSplashScreenProps> = ({
     );
   }, []);
 
-  // Phase 5: Handoff completion when isReady becomes true
+  // Phase 5: Handoff completion when isReady becomes true (clamped 0..3000ms by resolveSplashDurationMs)
   useEffect(() => {
     if (isReady) {
-      // Ensure the user gets to see the complete peaceful loading animation (~1850ms)
+      const waitMs = Math.max(0, Math.min(3000, splashDurationMs));
       const timer = setTimeout(() => {
         containerOpacity.value = withTiming(
           0,
@@ -301,11 +306,11 @@ export const AppSplashScreen: React.FC<AppSplashScreenProps> = ({
             }
           }
         );
-      }, 1850);
+      }, waitMs);
 
       return () => clearTimeout(timer);
     }
-  }, [isReady]);
+  }, [isReady, splashDurationMs]);
 
   const bgAnimatedStyle = useAnimatedStyle(() => ({
     opacity: bgOpacity.value,
@@ -387,6 +392,9 @@ export const AppSplashScreen: React.FC<AppSplashScreenProps> = ({
 
           {/* Bismillah Calligraphy */}
           <Text style={styles.bismillahText}>بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</Text>
+          {splashTagline ? (
+            <Text style={styles.taglineText}>{splashTagline}</Text>
+          ) : null}
         </Animated.View>
       </View>
 
@@ -495,6 +503,15 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.scheherazade,
     marginTop: 8,
     textAlign: 'center',
+  },
+  taglineText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#064E3B',
+    opacity: 0.85,
+    marginTop: 6,
+    textAlign: 'center',
+    letterSpacing: 0.4,
   },
   loadingSection: {
     position: 'absolute',

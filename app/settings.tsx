@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../src/shared/theme/ThemeProvider';
 import { typography } from '../src/shared/theme/typography';
 import { useSettingsStore } from '../src/shared/store/settingsStore';
+import { ATELIER_ENV, useAtelierStore } from '../src/shared/services/atelierConfig';
 import type { ThemeMode } from '../src/shared/types';
 
 const PREVIEW_BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
@@ -187,6 +188,13 @@ export default function SettingsScreen() {
     setArabicSize,
     setTranslationSize,
   } = useSettingsStore();
+
+  const atelierStatus = useAtelierStore((s) => s.status);
+  const atelierVersion = useAtelierStore((s) => s.config.meta.version);
+  const qaCountry = useAtelierStore((s) => s.qaCountry);
+  const setStagingQaCountry = useAtelierStore((s) => s.setStagingQaCountry);
+  const bookmarksEnabled = useAtelierStore((s) => s.isModuleEnabled('bookmarks', true));
+  const adsEnabled = useAtelierStore((s) => Boolean(s.config.ads?.enabled));
 
   const themeOptions: { mode: ThemeMode; icon: keyof typeof Ionicons.glyphMap; label: string }[] = [
     { mode: 'light', icon: 'sunny-outline', label: 'Light' },
@@ -373,6 +381,65 @@ export default function SettingsScreen() {
             })}
           </View>
         </View>
+
+        {/* Staging-Only QA Country Override (never shown in production) */}
+        {ATELIER_ENV === 'staging' ? (
+          <View
+            style={[
+              styles.settingGroup,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <View style={styles.groupHeader}>
+              <Text style={[styles.groupLabel, { color: colors.text }]}>
+                QA Country Override (Staging)
+              </Text>
+              <Text style={[styles.valueLabel, { color: colors.primary }]}>
+                {qaCountry || 'Default'} · v{atelierVersion} ({atelierStatus})
+              </Text>
+            </View>
+            <View style={styles.segmentContainer}>
+              {[
+                { code: null, label: 'Auto' },
+                { code: 'PK', label: 'PK' },
+                { code: 'IN', label: 'IN' },
+                { code: 'US', label: 'US' },
+                { code: 'GB', label: 'GB' },
+              ].map((item) => {
+                const selected = qaCountry === item.code;
+                return (
+                  <Pressable
+                    key={item.label}
+                    onPress={() => void setStagingQaCountry(item.code)}
+                    style={[
+                      styles.segmentOption,
+                      {
+                        backgroundColor: selected ? colors.primary : colors.background,
+                        borderColor: selected ? colors.primary : colors.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.segmentLabel,
+                        {
+                          color: selected ? colors.onPrimary : colors.textMuted,
+                          marginLeft: 0,
+                        },
+                      ]}
+                    >
+                      {item.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text style={[styles.footerText, { color: colors.textMuted, marginTop: 8 }]}>
+              Bookmarks module: {bookmarksEnabled ? 'On' : 'Off'} · Ads master:{' '}
+              {adsEnabled ? 'On' : 'Off'}
+            </Text>
+          </View>
+        ) : null}
 
         {/* App Footer */}
         <View style={styles.footer}>

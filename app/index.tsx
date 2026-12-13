@@ -1,14 +1,17 @@
 // app/index.tsx
 // Professionally Redesigned Home Screen with Islamic Backgrounds & Glassmorphism
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   Pressable,
   Image,
+  Linking,
+  RefreshControl,
   ScrollView,
+  Platform,
   useWindowDimensions,
   Dimensions,
 } from 'react-native';
@@ -25,6 +28,8 @@ import { useLastReadStore } from '../src/features/reader';
 import { useBookmarksStore } from '../src/features/bookmarks';
 import { ContinueCard, HomeTile } from '../src/features/home';
 import { ThemeToggleButton } from '../src/shared/components/ThemeToggleButton';
+import { AtelierBanner } from '../src/shared/components/AtelierBanner';
+import { useAtelierStore } from '../src/shared/services/atelierConfig';
 import { typography } from '../src/shared/theme/typography';
 
 // Official App Name
@@ -38,11 +43,63 @@ const IMAGE_ASPECT_RATIO = ORIGINAL_IMAGE_WIDTH / ORIGINAL_IMAGE_HEIGHT;
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { isDark } = useTheme();
+  const {
+    isDark,
+    colors,
+    typographyTokens,
+    shapeTokens,
+    elevationStyle,
+    hasRemoteTheme,
+  } = useTheme();
+  const displayArabicTitle = useAtelierStore((s) =>
+    s.getString('home.arabic_title', 'القرآن الكريم')
+  );
+  const displayAppName = useAtelierStore((s) => {
+    const loc = s.config.strings?.locale || 'en';
+    const flowTitle =
+      s.config.flow?.home?.headerTitle?.[loc] ||
+      s.config.flow?.home?.headerTitle?.en;
+    if (typeof flowTitle === 'string' && flowTitle.trim().length > 0) {
+      return flowTitle;
+    }
+    return s.getString('app.title', s.getString('app_name', APP_NAME));
+  });
+  const statsSurahsLabel = useAtelierStore((s) =>
+    s.getString('home.stats_surahs', '114 Surahs')
+  );
+  const statsPagesLabel = useAtelierStore((s) =>
+    s.getString('home.stats_pages', '604 Pages')
+  );
+  const statsJuzLabel = useAtelierStore((s) =>
+    s.getString('home.stats_juz', '30 Juz')
+  );
+  const surahsTileTitle = useAtelierStore((s) =>
+    s.getString('home.tile_surahs_title', 'Surahs')
+  );
+  const surahsTileSubtitle = useAtelierStore((s) =>
+    s.getString('home.tile_surahs_subtitle', '114 Chapters')
+  );
+  const bookmarksTileTitle = useAtelierStore((s) =>
+    s.getString('home.tile_bookmarks_title', 'Bookmarks')
+  );
+  const bookmarksTileSubtitle = useAtelierStore((s) =>
+    s.getString('home.tile_bookmarks_subtitle', 'Saved Verses')
+  );
+  const refreshAtelier = useAtelierStore((s) => s.refresh);
+  const surahsEnabled = useAtelierStore((s) => s.isModuleEnabled('surahs', true));
+  const bookmarksEnabled = useAtelierStore((s) => s.isModuleEnabled('bookmarks', true));
+  const homeFlow = useAtelierStore((s) => s.config.flow?.home);
+  const [refreshing, setRefreshing] = useState(false);
+  const windowDimensions = useWindowDimensions();
   const screenDimensions = Dimensions.get('screen');
-  const windowDimensions = Dimensions.get('window');
-  const screenWidth = Math.max(screenDimensions.width, windowDimensions.width);
-  const screenHeight = Math.max(screenDimensions.height, windowDimensions.height);
+  const screenWidth =
+    Platform.OS === 'web'
+      ? windowDimensions.width
+      : Math.max(screenDimensions.width, windowDimensions.width);
+  const screenHeight =
+    Platform.OS === 'web'
+      ? windowDimensions.height
+      : Math.max(screenDimensions.height, windowDimensions.height);
 
   const lastSurah = useLastReadStore((s) => s.surah);
   const lastAyah = useLastReadStore((s) => s.ayah);
@@ -53,23 +110,46 @@ export default function HomeScreen() {
     ? require('../assets/Home/dark.jpeg')
     : require('../assets/Home/light.jpeg');
 
-  // Dynamic Theme Palette
-  const textColor = isDark ? '#FFFFFF' : '#042317';
-  const appNameColor = isDark ? '#E2ECE7' : '#053E27';
+  // Dynamic Theme Palette (driven by Atelier Theme tokens with clean defaults)
+  const scaleFactor = typographyTokens.fontScaleRatio;
+  const headingScaleRatio = typographyTokens.scale / 1.2;
+  const textColor = colors.text;
+  const appNameColor = colors.primary;
 
-  // Glass Button Styling (Exact match for Theme Toggle & Settings)
-  const buttonBg = isDark ? 'rgba(10, 36, 26, 0.78)' : 'rgba(255, 255, 255, 0.94)';
-  const buttonBorder = isDark ? 'rgba(218, 165, 32, 0.45)' : 'rgba(13, 102, 70, 0.32)';
-  const buttonIcon = isDark ? '#E5C158' : '#07482D';
+  // Glass / Surface Styling synced with Atelier colors, shape & elevation
+  const buttonBg = hasRemoteTheme
+    ? colors.card
+    : isDark
+      ? 'rgba(10, 36, 26, 0.78)'
+      : 'rgba(255, 255, 255, 0.94)';
+  const buttonBorder = colors.border;
+  const buttonIcon = isDark ? colors.secondary : colors.primary;
 
-  const heroCardBg = isDark ? 'rgba(7, 26, 18, 0.68)' : 'rgba(255, 255, 255, 0.88)';
-  const heroCardBorder = isDark ? 'rgba(218, 165, 32, 0.38)' : 'rgba(13, 102, 70, 0.28)';
+  const heroCardBg = hasRemoteTheme
+    ? colors.card
+    : isDark
+      ? 'rgba(7, 26, 18, 0.68)'
+      : 'rgba(255, 255, 255, 0.88)';
+  const heroCardBorder = colors.border;
   const heroCardShadow = isDark ? '#000000' : '#042317';
 
-  const pillBg = isDark ? 'rgba(10, 36, 26, 0.85)' : 'rgba(255, 255, 255, 0.94)';
-  const pillBorder = isDark ? 'rgba(218, 165, 32, 0.42)' : 'rgba(13, 102, 70, 0.32)';
-  const pillText = isDark ? '#E2ECE7' : '#04281A';
-  const pillDotColor = isDark ? '#E5C158' : '#0D6646';
+  const pillBg = hasRemoteTheme
+    ? colors.surfaceVariant
+    : isDark
+      ? 'rgba(10, 36, 26, 0.85)'
+      : 'rgba(255, 255, 255, 0.94)';
+  const pillBorder = colors.border;
+  const pillText = colors.text;
+  const pillDotColor = isDark ? colors.secondary : colors.primary;
+
+  const handlePullRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await refreshAtelier(true);
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const handleContinuePress = () => {
     if (lastSurah && lastAyah) {
@@ -86,19 +166,23 @@ export default function HomeScreen() {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: isDark ? '#061610' : '#F6F3EC' }]}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Full-Bleed Edge-to-Edge Islamic Background Artwork (Zero Gaps, Zero Letterboxing) */}
       <View
         style={[
           styles.bgContainer,
-          { backgroundColor: isDark ? '#061610' : '#F6F3EC' },
+          { backgroundColor: colors.background },
         ]}
         pointerEvents="none"
       >
         <Image
           key={isDark ? 'dark-bg' : 'light-bg'}
           source={bgImage}
-          style={{ width: screenWidth, height: screenHeight }}
+          style={{
+            width: screenWidth,
+            height: screenHeight,
+            opacity: hasRemoteTheme ? 0.82 : 1,
+          }}
           resizeMode="cover"
         />
       </View>
@@ -113,7 +197,15 @@ export default function HomeScreen() {
           },
         ]}
         showsVerticalScrollIndicator={false}
-        bounces={false}
+        bounces
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void handlePullRefresh()}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
       >
         {/* Top Header Bar: Theme Toggle & Settings (Matching Companion Buttons) */}
         <Animated.View
@@ -131,6 +223,8 @@ export default function HomeScreen() {
               {
                 backgroundColor: buttonBg,
                 borderColor: buttonBorder,
+                borderRadius: shapeTokens.radiusMd,
+                ...elevationStyle,
                 opacity: pressed ? 0.75 : 1,
                 transform: [{ scale: pressed ? 0.94 : 1 }],
               },
@@ -143,6 +237,9 @@ export default function HomeScreen() {
           </Pressable>
         </Animated.View>
 
+        {/* Live Runtime Announcement Banner (Atelier) */}
+        <AtelierBanner />
+
         {/* Main Content Body */}
         <View style={styles.mainBody}>
           {/* Central Branding Section (Framed within Luxury Translucent Glass Card) */}
@@ -153,7 +250,9 @@ export default function HomeScreen() {
               {
                 backgroundColor: heroCardBg,
                 borderColor: heroCardBorder,
+                borderRadius: shapeTokens.radiusLg,
                 shadowColor: heroCardShadow,
+                ...elevationStyle,
               },
             ]}
           >
@@ -165,7 +264,7 @@ export default function HomeScreen() {
                   backgroundColor: isDark
                     ? 'rgba(61, 184, 138, 0.16)'
                     : 'rgba(13, 102, 70, 0.12)',
-                  shadowColor: isDark ? '#3DB88A' : '#0D6646',
+                  shadowColor: colors.primary,
                 },
               ]}
             >
@@ -203,22 +302,25 @@ export default function HomeScreen() {
                 },
               ]}
             >
-              القرآن الكريم
+              {displayArabicTitle}
             </Text>
 
-            {/* English Subtitle with Subtle Text Shadow */}
+            {/* English Subtitle with Atelier Heading Font, Size & Weight */}
             <Text
               style={[
                 styles.appName,
                 {
                   color: appNameColor,
+                  fontFamily: typographyTokens.headingFamily,
+                  fontWeight: typographyTokens.headingWeight,
+                  fontSize: Math.round(13 * scaleFactor * headingScaleRatio * 10) / 10,
                   textShadowColor: isDark ? 'rgba(0, 0, 0, 0.5)' : 'rgba(255, 255, 255, 0.92)',
                   textShadowOffset: isDark ? { width: 0, height: 1 } : { width: 0, height: 1 },
                   textShadowRadius: isDark ? 4 : 6,
                 },
               ]}
             >
-              {APP_NAME}
+              {displayAppName}
             </Text>
 
             {/* Unified Quran Stats Pill (Zero Wrapping, Perfect Centering) */}
@@ -228,14 +330,49 @@ export default function HomeScreen() {
                 {
                   backgroundColor: pillBg,
                   borderColor: pillBorder,
+                  borderRadius: shapeTokens.radiusMd,
+                  ...elevationStyle,
                 },
               ]}
             >
-              <Text style={[styles.statsItem, { color: pillText }]}>114 Surahs</Text>
+              <Text
+                style={[
+                  styles.statsItem,
+                  {
+                    color: pillText,
+                    fontFamily: typographyTokens.fontFamily,
+                    fontSize: Math.round(12 * scaleFactor * 10) / 10,
+                  },
+                ]}
+              >
+                {statsSurahsLabel}
+              </Text>
               <Text style={[styles.statsSeparator, { color: pillDotColor }]}>•</Text>
-              <Text style={[styles.statsItem, { color: pillText }]}>604 Pages</Text>
+              <Text
+                style={[
+                  styles.statsItem,
+                  {
+                    color: pillText,
+                    fontFamily: typographyTokens.fontFamily,
+                    fontSize: Math.round(12 * scaleFactor * 10) / 10,
+                  },
+                ]}
+              >
+                {statsPagesLabel}
+              </Text>
               <Text style={[styles.statsSeparator, { color: pillDotColor }]}>•</Text>
-              <Text style={[styles.statsItem, { color: pillText }]}>30 Juz</Text>
+              <Text
+                style={[
+                  styles.statsItem,
+                  {
+                    color: pillText,
+                    fontFamily: typographyTokens.fontFamily,
+                    fontSize: Math.round(12 * scaleFactor * 10) / 10,
+                  },
+                ]}
+              >
+                {statsJuzLabel}
+              </Text>
             </View>
           </Animated.View>
 
@@ -257,43 +394,89 @@ export default function HomeScreen() {
               />
             </Animated.View>
 
-            {/* Navigation Tiles: Surahs & Bookmarks (Equal Width, Symmetrical) */}
-            <View style={styles.tilesRow}>
-              {/* Surahs Tile */}
-              <Animated.View
-                style={styles.tileWrapper}
-                entering={FadeInDown.delay(280)
-                  .duration(500)
-                  .springify()
-                  .damping(16)
-                  .reduceMotion(ReduceMotion.System)}
+            {/* Live Home Banner from flow.home (when configured in CRM) */}
+            {homeFlow?.bannerImageUrl ? (
+              <Pressable
+                onPress={() => {
+                  if (homeFlow.bannerLink) {
+                    Linking.openURL(homeFlow.bannerLink).catch(() => {});
+                  }
+                }}
+                style={[
+                  styles.flowBannerCard,
+                  {
+                    borderColor: heroCardBorder,
+                    borderRadius: shapeTokens.radiusMd,
+                    backgroundColor: heroCardBg,
+                  },
+                ]}
               >
-                <HomeTile
-                  title="Surahs"
-                  subtitle="114 Chapters"
-                  iconName="book-outline"
-                  onPress={() => router.push('/surahs')}
+                <Image
+                  source={{ uri: homeFlow.bannerImageUrl }}
+                  style={styles.flowBannerImage}
+                  resizeMode="cover"
                 />
-              </Animated.View>
+              </Pressable>
+            ) : null}
 
-              {/* Bookmarks Tile */}
-              <Animated.View
-                style={styles.tileWrapper}
-                entering={FadeInDown.delay(360)
-                  .duration(500)
-                  .springify()
-                  .damping(16)
-                  .reduceMotion(ReduceMotion.System)}
-              >
-                <HomeTile
-                  title="Bookmarks"
-                  subtitle={bookmarksCount > 0 ? `${bookmarksCount} Saved` : 'Saved Verses'}
-                  iconName="bookmark-outline"
-                  badge={bookmarksCount > 0 ? `${bookmarksCount}` : undefined}
-                  onPress={() => router.push('/bookmarks')}
-                />
-              </Animated.View>
-            </View>
+            {/* Navigation Tiles: Surahs & Bookmarks (Module-gated & ordered by flow.home.moduleCardOrder) */}
+            {(() => {
+              const order = homeFlow?.moduleCardOrder ?? ['surahs', 'bookmarks'];
+              const orderedKeys = Array.from(
+                new Set([...order, 'surahs', 'bookmarks']),
+              ).filter(
+                (k) =>
+                  (k === 'surahs' && surahsEnabled) ||
+                  (k === 'bookmarks' && bookmarksEnabled),
+              );
+              if (orderedKeys.length === 0) return null;
+              return (
+                <View style={styles.tilesRow}>
+                  {orderedKeys.map((key, idx) =>
+                    key === 'surahs' ? (
+                      <Animated.View
+                        key="surahs"
+                        style={styles.tileWrapper}
+                        entering={FadeInDown.delay(280 + idx * 80)
+                          .duration(500)
+                          .springify()
+                          .damping(16)
+                          .reduceMotion(ReduceMotion.System)}
+                      >
+                        <HomeTile
+                          title={surahsTileTitle}
+                          subtitle={surahsTileSubtitle}
+                          iconName="book-outline"
+                          onPress={() => router.push('/surahs')}
+                        />
+                      </Animated.View>
+                    ) : (
+                      <Animated.View
+                        key="bookmarks"
+                        style={styles.tileWrapper}
+                        entering={FadeInDown.delay(280 + idx * 80)
+                          .duration(500)
+                          .springify()
+                          .damping(16)
+                          .reduceMotion(ReduceMotion.System)}
+                      >
+                        <HomeTile
+                          title={bookmarksTileTitle}
+                          subtitle={
+                            bookmarksCount > 0
+                              ? `${bookmarksCount} Saved`
+                              : bookmarksTileSubtitle
+                          }
+                          iconName="bookmark-outline"
+                          badge={bookmarksCount > 0 ? `${bookmarksCount}` : undefined}
+                          onPress={() => router.push('/bookmarks')}
+                        />
+                      </Animated.View>
+                    ),
+                  )}
+                </View>
+              );
+            })()}
           </View>
         </View>
       </ScrollView>
@@ -425,6 +608,17 @@ const styles = StyleSheet.create({
   },
   cardItem: {
     marginBottom: 12,
+  },
+  flowBannerCard: {
+    width: '100%',
+    height: 88,
+    overflow: 'hidden',
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  flowBannerImage: {
+    width: '100%',
+    height: '100%',
   },
   tilesRow: {
     flexDirection: 'row',

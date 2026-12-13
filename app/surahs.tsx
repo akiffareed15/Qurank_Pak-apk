@@ -1,6 +1,6 @@
 // app/surahs.tsx
 
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { View, StyleSheet, FlatList } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import { useTheme } from '../src/shared/theme/ThemeProvider';
 import { SearchBar, SurahRow } from '../src/features/surahs';
 import { EmptyState } from '../src/shared/components/EmptyState';
+import { useAtelierStore } from '../src/shared/services/atelierConfig';
 import { quranRepository } from '../src/features/quran';
 import type { Surah } from '../src/features/quran';
 
@@ -39,6 +40,13 @@ export default function SurahsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const surahsEnabled = useAtelierStore((s) => s.isModuleEnabled('surahs', true));
+
+  useEffect(() => {
+    if (!surahsEnabled) {
+      router.replace('/');
+    }
+  }, [surahsEnabled, router]);
 
   const [query, setQuery] = useState('');
   const allSurahs = useMemo(() => quranRepository.getSurahs(), []);

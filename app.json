@@ -25,6 +25,9 @@
       "package": "com.q9tech.noorulquran",
       "predictiveBackGestureEnabled": false
     },
+    "web": {
+      "bundler": "metro"
+    },
     "plugins": [
       "expo-router",
       [

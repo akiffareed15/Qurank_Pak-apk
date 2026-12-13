@@ -8,6 +8,7 @@ import { useTheme } from '../../../shared/theme/ThemeProvider';
 import { AnimatedPressable } from '../../../shared/components/AnimatedPressable';
 import { StarBadge } from '../../../shared/components/StarBadge';
 import { typography } from '../../../shared/theme/typography';
+import { useAtelierStore } from '../../../shared/services/atelierConfig';
 import { quranRepository } from '../../quran';
 
 interface ContinueCardProps {
@@ -21,7 +22,26 @@ export const ContinueCard: React.FC<ContinueCardProps> = ({
   ayahNumber,
   onPress,
 }) => {
-  const { isDark } = useTheme();
+  const {
+    isDark,
+    colors,
+    typographyTokens,
+    shapeTokens,
+    elevationStyle,
+    hasRemoteTheme,
+  } = useTheme();
+  const startLabel = useAtelierStore((s) =>
+    s.getString('home.start_label', 'START RECITATION')
+  );
+  const startSurahLabel = useAtelierStore((s) =>
+    s.getString('home.start_surah', 'Surah Al-Fatihah')
+  );
+  const startSubtitleLabel = useAtelierStore((s) =>
+    s.getString('home.start_subtitle', 'The Opening · 7 Verses')
+  );
+  const continueLabel = useAtelierStore((s) =>
+    s.getString('home.continue_label', 'CONTINUE READING')
+  );
 
   const isInitial = !surahNumber || !ayahNumber;
   const surahMeta = surahNumber ? quranRepository.getSurahMeta(surahNumber) : null;
@@ -36,20 +56,27 @@ export const ContinueCard: React.FC<ContinueCardProps> = ({
   const progressRatio = Math.min(1, Math.max(0, currentAyah / totalAyahs));
   const progressPercent = Math.round(progressRatio * 100);
 
-  // Dynamic Theme Palette (High-Contrast & Luxury Glass Finish)
-  const cardBg = isDark ? 'rgba(9, 32, 23, 0.90)' : 'rgba(255, 255, 255, 0.95)';
-  const cardBorder = isDark ? 'rgba(218, 165, 32, 0.42)' : 'rgba(13, 102, 70, 0.32)';
-  const labelColor = isDark ? '#E5C158' : '#053E27';
-  const textColor = isDark ? '#FFFFFF' : '#042317';
-  const textMutedColor = isDark ? '#A0B9AE' : '#2D4B3E';
-  const arabicColor = isDark ? '#E5C158' : '#07482D';
+  // Dynamic Theme Palette synced with Atelier surface, text, typography, shape & elevation
+  const scaleFactor = typographyTokens.fontScaleRatio;
+  const headingScaleRatio = typographyTokens.scale / 1.2;
 
-  const actionBg = isDark ? 'rgba(61, 184, 138, 0.18)' : 'rgba(13, 102, 70, 0.12)';
-  const actionBorder = isDark ? 'rgba(218, 165, 32, 0.45)' : 'rgba(13, 102, 70, 0.3)';
-  const actionColor = isDark ? '#3DB88A' : '#064229';
+  const cardBg = hasRemoteTheme
+    ? colors.card
+    : isDark
+      ? 'rgba(9, 32, 23, 0.90)'
+      : 'rgba(255, 255, 255, 0.95)';
+  const cardBorder = colors.border;
+  const labelColor = colors.primary;
+  const textColor = colors.text;
+  const textMutedColor = colors.textMuted;
+  const arabicColor = isDark ? colors.secondary : colors.primary;
 
-  const progressTrackBg = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(13, 102, 70, 0.1)';
-  const progressFillColor = isDark ? '#3DB88A' : '#0D6646';
+  const actionBg = colors.surfaceVariant;
+  const actionBorder = colors.border;
+  const actionColor = colors.primary;
+
+  const progressTrackBg = colors.surfaceVariant;
+  const progressFillColor = colors.primary;
 
   return (
     <AnimatedPressable
@@ -59,7 +86,9 @@ export const ContinueCard: React.FC<ContinueCardProps> = ({
         {
           backgroundColor: cardBg,
           borderColor: cardBorder,
+          borderRadius: shapeTokens.radiusLg,
           shadowColor: isDark ? '#000000' : '#042317',
+          ...elevationStyle,
         },
       ]}
     >
@@ -69,7 +98,11 @@ export const ContinueCard: React.FC<ContinueCardProps> = ({
           <View
             style={[
               styles.iconOuterRing,
-              { backgroundColor: actionBg, borderColor: actionBorder },
+              {
+                backgroundColor: actionBg,
+                borderColor: actionBorder,
+                borderRadius: shapeTokens.radiusMd,
+              },
             ]}
           >
             <Ionicons name="book-outline" size={22} color={actionColor} />
@@ -78,22 +111,54 @@ export const ContinueCard: React.FC<ContinueCardProps> = ({
           <View style={styles.textContainer}>
             <View style={styles.metaLabelRow}>
               <View style={[styles.dot, { backgroundColor: labelColor }]} />
-              <Text style={[styles.labelContinue, { color: labelColor }]}>
-                START RECITATION
+              <Text
+                style={[
+                  styles.labelContinue,
+                  {
+                    color: labelColor,
+                    fontFamily: typographyTokens.fontFamily,
+                    fontSize: Math.round(10 * scaleFactor * 10) / 10,
+                  },
+                ]}
+              >
+                {startLabel}
               </Text>
             </View>
-            <Text style={[styles.startReadingTitle, { color: textColor }]}>
-              Surah Al-Fatihah
+            <Text
+              style={[
+                styles.startReadingTitle,
+                {
+                  color: textColor,
+                  fontFamily: typographyTokens.headingFamily,
+                  fontWeight: typographyTokens.headingWeight,
+                  fontSize: Math.round(16 * scaleFactor * headingScaleRatio * 10) / 10,
+                },
+              ]}
+            >
+              {startSurahLabel}
             </Text>
-            <Text style={[styles.startReadingSub, { color: textMutedColor }]}>
-              The Opening · 7 Verses
+            <Text
+              style={[
+                styles.startReadingSub,
+                {
+                  color: textMutedColor,
+                  fontFamily: typographyTokens.fontFamily,
+                  fontSize: Math.round(12.5 * scaleFactor * 10) / 10,
+                },
+              ]}
+            >
+              {startSubtitleLabel}
             </Text>
           </View>
 
           <View
             style={[
               styles.actionButton,
-              { backgroundColor: actionBg, borderColor: actionBorder },
+              {
+                backgroundColor: actionBg,
+                borderColor: actionBorder,
+                borderRadius: shapeTokens.radiusMd,
+              },
             ]}
           >
             <Ionicons name="play" size={15} color={actionColor} style={{ marginLeft: 2 }} />
@@ -111,10 +176,28 @@ export const ContinueCard: React.FC<ContinueCardProps> = ({
               {/* Category Pill / Tag */}
               <View style={styles.metaLabelRow}>
                 <View style={[styles.dot, { backgroundColor: labelColor }]} />
-                <Text style={[styles.labelContinue, { color: labelColor }]}>
-                  CONTINUE READING
+                <Text
+                  style={[
+                    styles.labelContinue,
+                    {
+                      color: labelColor,
+                      fontFamily: typographyTokens.fontFamily,
+                      fontSize: Math.round(10 * scaleFactor * 10) / 10,
+                    },
+                  ]}
+                >
+                  {continueLabel}
                 </Text>
-                <Text style={[styles.pctBadge, { color: labelColor }]}>
+                <Text
+                  style={[
+                    styles.pctBadge,
+                    {
+                      color: labelColor,
+                      fontFamily: typographyTokens.fontFamily,
+                      fontSize: Math.round(10 * scaleFactor * 10) / 10,
+                    },
+                  ]}
+                >
                   {progressPercent}%
                 </Text>
               </View>
@@ -122,7 +205,15 @@ export const ContinueCard: React.FC<ContinueCardProps> = ({
               {/* Surah Names (English + Arabic Calligraphy) */}
               <View style={styles.nameRow}>
                 <Text
-                  style={[styles.surahName, { color: textColor }]}
+                  style={[
+                    styles.surahName,
+                    {
+                      color: textColor,
+                      fontFamily: typographyTokens.headingFamily,
+                      fontWeight: typographyTokens.headingWeight,
+                      fontSize: Math.round(15.5 * scaleFactor * headingScaleRatio * 10) / 10,
+                    },
+                  ]}
                   numberOfLines={1}
                 >
                   {surahMeta?.nameEnglish || `Surah ${surahNumber}`}
@@ -145,7 +236,17 @@ export const ContinueCard: React.FC<ContinueCardProps> = ({
               </View>
 
               {/* Ayah & Page information */}
-              <Text style={[styles.ayahInfo, { color: textMutedColor }]} numberOfLines={1}>
+              <Text
+                style={[
+                  styles.ayahInfo,
+                  {
+                    color: textMutedColor,
+                    fontFamily: typographyTokens.fontFamily,
+                    fontSize: Math.round(12 * scaleFactor * 10) / 10,
+                  },
+                ]}
+                numberOfLines={1}
+              >
                 Ayah {currentAyah} of {totalAyahs} {pageNumber ? ` · Page ${pageNumber}` : ''}
               </Text>
             </View>
@@ -154,7 +255,11 @@ export const ContinueCard: React.FC<ContinueCardProps> = ({
             <View
               style={[
                 styles.actionButton,
-                { backgroundColor: actionBg, borderColor: actionBorder },
+                {
+                  backgroundColor: actionBg,
+                  borderColor: actionBorder,
+                  borderRadius: shapeTokens.radiusMd,
+                },
               ]}
             >
               <Ionicons name="play" size={15} color={actionColor} style={{ marginLeft: 2 }} />
@@ -166,7 +271,10 @@ export const ContinueCard: React.FC<ContinueCardProps> = ({
             <View
               style={[
                 styles.progressTrack,
-                { backgroundColor: progressTrackBg },
+                {
+                  backgroundColor: progressTrackBg,
+                  borderRadius: shapeTokens.radiusSm,
+                },
               ]}
             >
               <View
@@ -175,6 +283,7 @@ export const ContinueCard: React.FC<ContinueCardProps> = ({
                   {
                     width: `${Math.max(4, progressPercent)}%`,
                     backgroundColor: progressFillColor,
+                    borderRadius: shapeTokens.radiusSm,
                   },
                 ]}
               />
