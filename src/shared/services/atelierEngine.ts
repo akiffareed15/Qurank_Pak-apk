@@ -439,6 +439,7 @@ export function createAtelierSyncClient(deps: AtelierSyncClientDeps) {
   const cleanBase = deps.baseUrl.replace(/\/+$/, '');
   const cacheKey = `atelier_cfg_${deps.appSlug}_${deps.env}`;
   const etagKey = `atelier_etag_${deps.appSlug}_${deps.env}`;
+  const localeKey = `atelier_locale_${deps.appSlug}_${deps.env}`;
   const timeoutMs = Math.max(200, Math.min(3000, deps.fetchTimeoutMs ?? 3000));
   const minIntervalMs =
     deps.minRefreshIntervalMs ??
@@ -448,6 +449,7 @@ export function createAtelierSyncClient(deps: AtelierSyncClientDeps) {
   let pendingConfig: AtelierClientConfig | null = null;
   let status: AtelierSyncStatus = 'default';
   let qaCountry: string | null = null;
+  let activeLocale = (deps.locale || 'en').trim().toLowerCase() || 'en';
   let lastFetchedAt = 0;
 
   const emit = () => {
@@ -456,6 +458,10 @@ export function createAtelierSyncClient(deps: AtelierSyncClientDeps) {
 
   async function init(opts?: { awaitFetch?: boolean }): Promise<AtelierClientConfig> {
     try {
+      const savedLocale = await deps.storage.getItem(localeKey);
+      if (savedLocale && savedLocale.trim().length > 0) {
+        activeLocale = savedLocale.trim().toLowerCase();
+      }
       const cachedRaw = await deps.storage.getItem(cacheKey);
       if (cachedRaw) {
         const parsed = safeParseConfig(cachedRaw);
@@ -496,7 +502,7 @@ export function createAtelierSyncClient(deps: AtelierSyncClientDeps) {
       const etag = await deps.storage.getItem(etagKey);
       const qs = new URLSearchParams({
         env: deps.env,
-        locale: opts?.locale || deps.locale || 'en',
+        locale: (opts?.locale || activeLocale || 'en').trim().toLowerCase(),
         platform: deps.platform,
         appVersion: deps.appVersion,
         deviceId: deps.deviceId,
@@ -514,6 +520,9 @@ export function createAtelierSyncClient(deps: AtelierSyncClientDeps) {
             'x-api-key': deps.apiKey,
             ...(etag ? { 'If-None-Match': etag } : {}),
           },
+          ...(deps.env === 'staging' || opts?.force
+            ? { cache: 'no-store' as RequestCache }
+            : {}),
           signal: controller.signal,
         },
       );
@@ -578,11 +587,25 @@ export function createAtelierSyncClient(deps: AtelierSyncClientDeps) {
     return true;
   }
 
+  async function setLocale(nextLocale: string): Promise<AtelierSyncStatus> {
+    const clean = nextLocale.trim().toLowerCase() || 'en';
+    activeLocale = clean;
+    try {
+      await deps.storage.setItem(localeKey, clean);
+      await deps.storage.setItem(etagKey, '');
+    } catch {
+      // Proceed with live refresh even if storage write fails
+    }
+    return refresh({ force: true, applyImmediately: true, locale: clean });
+  }
+
   return {
     init,
     refresh,
     applyPendingUpdateAtSafeBoundary,
     setStagingQaCountry,
+    setLocale,
+    getLocale: () => activeLocale,
     getState: () => ({ config, pendingConfig, status, qaCountry }),
   };
 }

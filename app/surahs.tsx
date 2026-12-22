@@ -1,8 +1,8 @@
 // app/surahs.tsx
 
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { View, StyleSheet, FlatList } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Redirect, useRootNavigationState, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import { useTheme } from '../src/shared/theme/ThemeProvider';
@@ -38,15 +38,10 @@ const SurahListItem = React.memo<{
 
 export default function SurahsScreen() {
   const router = useRouter();
+  const rootNavigationState = useRootNavigationState();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const surahsEnabled = useAtelierStore((s) => s.isModuleEnabled('surahs', true));
-
-  useEffect(() => {
-    if (!surahsEnabled) {
-      router.replace('/');
-    }
-  }, [surahsEnabled, router]);
 
   const [query, setQuery] = useState('');
   const allSurahs = useMemo(() => quranRepository.getSurahs(), []);
@@ -97,6 +92,10 @@ export default function SurahsScreen() {
   );
 
   const keyExtractor = useCallback((item: Surah) => String(item.number), []);
+
+  if (!surahsEnabled) {
+    return rootNavigationState?.key ? <Redirect href="/" /> : null;
+  }
 
   return (
     <View

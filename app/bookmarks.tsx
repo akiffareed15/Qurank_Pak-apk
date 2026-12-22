@@ -1,6 +1,6 @@
 // app/bookmarks.tsx
 
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,7 @@ import {
   FlatList,
   Pressable,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Redirect, useRootNavigationState, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   FadeInDown,
@@ -29,20 +29,10 @@ import type { Bookmark } from '../src/features/quran';
 
 export default function BookmarksScreen() {
   const router = useRouter();
+  const rootNavigationState = useRootNavigationState();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const bookmarksEnabled = useAtelierStore((s) => s.isModuleEnabled('bookmarks', true));
-
-  useEffect(() => {
-    if (!bookmarksEnabled) {
-      router.replace('/');
-    }
-  }, [bookmarksEnabled, router]);
-
-  if (!bookmarksEnabled) {
-    return null;
-  }
-
   const bookmarks = useBookmarksStore((s) => s.bookmarks);
   const removeBookmark = useBookmarksStore((s) => s.removeBookmark);
 
@@ -129,6 +119,10 @@ export default function BookmarksScreen() {
     (item: Bookmark) => `${item.surah}-${item.ayah}`,
     []
   );
+
+  if (!bookmarksEnabled) {
+    return rootNavigationState?.key ? <Redirect href="/" /> : null;
+  }
 
   return (
     <View

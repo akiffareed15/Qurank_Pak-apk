@@ -12,8 +12,16 @@ import { ThemeProvider, useTheme } from '../src/shared/theme/ThemeProvider';
 import { useSettingsStore } from '../src/shared/store/settingsStore';
 import { useLastReadStore } from '../src/features/reader';
 import { useBookmarksStore } from '../src/features/bookmarks';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppSplashScreen } from '../src/shared/components/AppSplashScreen';
+import {
+  FirstRunFlowOverlay,
+  type FirstRunScreen,
+} from '../src/shared/components/FirstRunFlowOverlay';
 import { AtelierSystemGuard } from '../src/shared/components/AtelierSystemGuard';
+
+const FIRST_RUN_DONE_KEY = 'q9_first_run_v1_done';
+type PreviewFlowScreen = 'splash' | 'paywall' | 'language' | 'onboarding' | 'home' | null;
 import {
   ATELIER_APP_SLUG,
   useAtelierStore,
@@ -47,26 +55,47 @@ function RootNavigator() {
 function AppContent({
   isReady,
   showSplash,
+  showFirstRun,
+  previewScreen,
+  previewOnboardingIndex,
   onSplashComplete,
+  onFirstRunComplete,
 }: {
   isReady: boolean;
   showSplash: boolean;
+  showFirstRun: boolean;
+  previewScreen: PreviewFlowScreen;
+  previewOnboardingIndex: number;
   onSplashComplete: () => void;
+  onFirstRunComplete: () => void;
 }) {
   const { isDark } = useTheme();
+  const forcedFirstRun: FirstRunScreen | null =
+    previewScreen === 'paywall' ||
+    previewScreen === 'language' ||
+    previewScreen === 'onboarding'
+      ? previewScreen
+      : null;
 
   return (
     <>
       <StatusBar
-        style={showSplash ? 'dark' : isDark ? 'light' : 'dark'}
+        style={showSplash || previewScreen === 'splash' ? 'dark' : isDark ? 'light' : 'dark'}
         backgroundColor="transparent"
         translucent
       />
       {isReady && <RootNavigator />}
       {isReady && <AtelierSystemGuard />}
-      {showSplash && (
+      {(forcedFirstRun || (!showSplash && showFirstRun && !previewScreen)) && (
+        <FirstRunFlowOverlay
+          forcedScreen={forcedFirstRun}
+          forcedOnboardingIndex={previewOnboardingIndex}
+          onComplete={onFirstRunComplete}
+        />
+      )}
+      {(showSplash || previewScreen === 'splash') && (
         <AppSplashScreen
-          isReady={isReady}
+          isReady={previewScreen === 'splash' ? false : isReady}
           onAnimationComplete={onSplashComplete}
         />
       )}
@@ -89,6 +118,27 @@ export default function RootLayout() {
   const pathname = usePathname();
   const [isReady, setIsReady] = useState(false);
   const [showSplash, setShowSplash] = useState(Platform.OS !== 'web');
+  const [showFirstRun, setShowFirstRun] = useState(false);
+  const [previewScreen, setPreviewScreen] = useState<PreviewFlowScreen>(null);
+  const [previewOnboardingIndex, setPreviewOnboardingIndex] = useState(0);
+  const firstRunReplayNonce = useAtelierStore((s) => s.firstRunReplayNonce);
+
+  useEffect(() => {
+    if (firstRunReplayNonce > 0) {
+      setShowFirstRun(true);
+    }
+  }, [firstRunReplayNonce]);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    AsyncStorage.getItem(FIRST_RUN_DONE_KEY)
+      .then((val) => {
+        if (val !== '1') {
+          setShowFirstRun(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     useAtelierStore.getState().applyPendingUpdateAtSafeBoundary();
@@ -126,6 +176,8 @@ export default function RootLayout() {
               system?: unknown;
               flags?: unknown;
               mode?: 'light' | 'dark';
+              previewScreen?: PreviewFlowScreen;
+              previewOnboardingIndex?: number;
             };
           }
         | undefined;
@@ -133,10 +185,23 @@ export default function RootLayout() {
         if (msg.appSlug && msg.appSlug !== ATELIER_APP_SLUG) {
           return;
         }
-        const { mode, ...patch } = msg.payload;
+        const {
+          mode,
+          previewScreen: nextPreviewScreen,
+          previewOnboardingIndex: nextObIdx,
+          ...patch
+        } = msg.payload;
         useAtelierStore.getState().applyPreviewPatch(patch as Record<string, unknown>);
         if (mode === 'light' || mode === 'dark') {
           useSettingsStore.getState().setTheme(mode);
+        }
+        if (nextPreviewScreen !== undefined) {
+          setPreviewScreen(nextPreviewScreen);
+        } else {
+          setPreviewScreen(null);
+        }
+        if (typeof nextObIdx === 'number' && Number.isFinite(nextObIdx)) {
+          setPreviewOnboardingIndex(nextObIdx);
         }
       }
     };
@@ -176,7 +241,14 @@ export default function RootLayout() {
           <AppContent
             isReady={isReady}
             showSplash={showSplash}
+            showFirstRun={showFirstRun}
+            previewScreen={previewScreen}
+            previewOnboardingIndex={previewOnboardingIndex}
             onSplashComplete={() => setShowSplash(false)}
+            onFirstRunComplete={() => {
+              setShowFirstRun(false);
+              void AsyncStorage.setItem(FIRST_RUN_DONE_KEY, '1').catch(() => {});
+            }}
           />
         </ThemeProvider>
       </SafeAreaProvider>

@@ -45,14 +45,18 @@ interface AtelierStoreState {
   config: AtelierClientConfig;
   pendingConfig: AtelierClientConfig | null;
   status: AtelierSyncStatus;
+  selectedLocale: string;
   qaCountry: string | null;
   isPaidUser: boolean;
   lastFullScreenAdAtMs: number;
   dismissedBannerIds: string[];
   initialized: boolean;
   previewActive: boolean;
+  firstRunReplayNonce: number;
   init: () => Promise<void>;
   refresh: (force?: boolean) => Promise<void>;
+  setLocale: (code: string) => Promise<void>;
+  triggerFirstRunReplay: () => void;
   applyPendingUpdateAtSafeBoundary: () => void;
   setStagingQaCountry: (iso2OrNull: string | null) => Promise<boolean>;
   setVerifiedPurchaseEntitlement: (isPaid: boolean) => void;
@@ -88,7 +92,13 @@ const syncClient = createAtelierSyncClient({
   fetchImpl: fetch,
   onStateChange: ({ config, pendingConfig, status, qaCountry }) => {
     if (useAtelierStore.getState().previewActive) return;
-    useAtelierStore.setState({ config, pendingConfig, status, qaCountry });
+    useAtelierStore.setState({
+      config,
+      pendingConfig,
+      status,
+      qaCountry,
+      selectedLocale: syncClient.getLocale(),
+    });
   },
 });
 
@@ -96,12 +106,14 @@ export const useAtelierStore = create<AtelierStoreState>((set, get) => ({
   config: BUNDLED_ATELIER_DEFAULTS,
   pendingConfig: null,
   status: 'default',
+  selectedLocale: 'en',
   qaCountry: null,
   isPaidUser: false,
   lastFullScreenAdAtMs: 0,
   dismissedBannerIds: [],
   initialized: false,
   previewActive: false,
+  firstRunReplayNonce: 0,
 
   init: async () => {
     if (!get().initialized) {
@@ -116,8 +128,30 @@ export const useAtelierStore = create<AtelierStoreState>((set, get) => ({
     await syncClient.refresh({ force, applyImmediately: true });
   },
 
+  setLocale: async (code: string) => {
+    const normalized = code.trim().toLowerCase() || 'en';
+    set((state) => ({
+      selectedLocale: normalized,
+      config: {
+        ...state.config,
+        strings: {
+          ...state.config.strings,
+          locale: normalized,
+          rtl: normalized === 'ur' || normalized === 'ar' ? true : state.config.strings?.rtl ?? false,
+        },
+      },
+    }));
+    if (!get().previewActive) {
+      await syncClient.setLocale(normalized);
+    }
+  },
+
   applyPendingUpdateAtSafeBoundary: () => {
     syncClient.applyPendingUpdateAtSafeBoundary();
+  },
+
+  triggerFirstRunReplay: () => {
+    set((state) => ({ firstRunReplayNonce: state.firstRunReplayNonce + 1 }));
   },
 
   setStagingQaCountry: async (iso2OrNull: string | null) => {
@@ -179,7 +213,7 @@ export const useAtelierStore = create<AtelierStoreState>((set, get) => ({
 
   resolveFlowText: (localizedMap, selectedLanguage) =>
     evalFlowText(localizedMap, {
-      selectedLanguage,
+      selectedLanguage: selectedLanguage || get().selectedLocale,
       deviceLanguage: get().config.strings?.locale,
       defaultLanguage: get().config.flow?.language?.preselected || 'en',
       supportedLanguages: get().config.flow?.language?.options ?? ['en'],

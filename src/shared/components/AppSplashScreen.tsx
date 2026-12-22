@@ -208,6 +208,15 @@ export const AppSplashScreen: React.FC<AppSplashScreenProps> = ({
   const splashTagline = useAtelierStore((s) =>
     s.resolveFlowText(s.config.flow?.splash?.tagline),
   );
+  const splashLogoUrl = useAtelierStore((s) =>
+    (s.config.flow?.splash?.logoUrl || '').trim(),
+  );
+  const splashBgUrl = useAtelierStore((s) =>
+    (s.config.flow?.splash?.backgroundUrl || '').trim(),
+  );
+  const splashTitle = useAtelierStore((s) =>
+    s.getString('app.title', 'NOOR-UL-QURAN').toUpperCase(),
+  );
   // Use physical screen dimensions (including navigation bar) for 100% full bleed
   const screenDimensions = Dimensions.get('screen');
   const windowDimensions = Dimensions.get('window');
@@ -356,7 +365,11 @@ export const AppSplashScreen: React.FC<AppSplashScreenProps> = ({
         pointerEvents="none"
       >
         <Image
-          source={require('../../../assets/loading.png')}
+          source={
+            /^https?:\/\//i.test(splashBgUrl)
+              ? { uri: splashBgUrl }
+              : require('../../../assets/loading.png')
+          }
           style={{ width: screenWidth, height: screenHeight }}
           resizeMode="cover"
         />
@@ -372,7 +385,11 @@ export const AppSplashScreen: React.FC<AppSplashScreenProps> = ({
           <RosetteMedallion size={216} />
           <View style={styles.logoBadgeContainer}>
             <Image
-              source={require('../../../assets/logo/logo_app2.png')}
+              source={
+                /^https?:\/\//i.test(splashLogoUrl)
+                  ? { uri: splashLogoUrl }
+                  : require('../../../assets/logo/logo_app2.png')
+              }
               style={styles.logoImage}
               resizeMode="contain"
             />
@@ -385,7 +402,7 @@ export const AppSplashScreen: React.FC<AppSplashScreenProps> = ({
           <GoldDivider />
 
           {/* App English Title */}
-          <Text style={styles.englishTitle}>NOOR-UL-QURAN</Text>
+          <Text style={styles.englishTitle}>{splashTitle}</Text>
 
           {/* Lower Gold Ornament Divider */}
           <GoldDivider />

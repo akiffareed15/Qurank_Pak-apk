@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../src/shared/theme/ThemeProvider';
 import { typography } from '../src/shared/theme/typography';
@@ -193,8 +194,29 @@ export default function SettingsScreen() {
   const atelierVersion = useAtelierStore((s) => s.config.meta.version);
   const qaCountry = useAtelierStore((s) => s.qaCountry);
   const setStagingQaCountry = useAtelierStore((s) => s.setStagingQaCountry);
+  const selectedLocale = useAtelierStore((s) => s.selectedLocale);
+  const setLocale = useAtelierStore((s) => s.setLocale);
+  const flowLanguageOptions = useAtelierStore((s) => s.config.flow?.language?.options);
+  const triggerFirstRunReplay = useAtelierStore((s) => s.triggerFirstRunReplay);
   const bookmarksEnabled = useAtelierStore((s) => s.isModuleEnabled('bookmarks', true));
   const adsEnabled = useAtelierStore((s) => Boolean(s.config.ads?.enabled));
+
+  const languageOptions = (
+    Array.isArray(flowLanguageOptions) && flowLanguageOptions.length > 0
+      ? flowLanguageOptions
+      : ['en', 'ur', 'ar']
+  ).map((code) => {
+    const norm = code.toLowerCase();
+    const meta: Record<string, { label: string; native: string; badge: string }> = {
+      en: { label: 'English', native: 'English', badge: 'EN' },
+      ur: { label: 'Urdu', native: 'اردو', badge: 'اردو' },
+      ar: { label: 'Arabic', native: 'العربية', badge: 'ع' },
+      hi: { label: 'Hindi', native: 'हिन्दी', badge: 'हि' },
+      tr: { label: 'Turkish', native: 'Türkçe', badge: 'TR' },
+      id: { label: 'Indonesian', native: 'Bahasa', badge: 'ID' },
+    };
+    return { code: norm, ...(meta[norm] ?? { label: norm.toUpperCase(), native: norm.toUpperCase(), badge: norm.slice(0, 2).toUpperCase() }) };
+  });
 
   const themeOptions: { mode: ThemeMode; icon: keyof typeof Ionicons.glyphMap; label: string }[] = [
     { mode: 'light', icon: 'sunny-outline', label: 'Light' },
@@ -382,6 +404,63 @@ export default function SettingsScreen() {
           </View>
         </View>
 
+        {/* Section: App Language */}
+        <View
+          style={[
+            styles.settingGroup,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          <View style={styles.groupHeader}>
+            <Text style={[styles.groupLabel, { color: colors.text }]}>
+              {selectedLocale === 'ur'
+                ? 'ایپ کی زبان'
+                : selectedLocale === 'ar'
+                  ? 'لغة التطبيق'
+                  : 'App Language'}
+            </Text>
+            <Text style={[styles.valueLabel, { color: colors.primary }]}>
+              {selectedLocale.toUpperCase()}
+              {selectedLocale === 'ur' || selectedLocale === 'ar' ? ' · RTL' : ''}
+            </Text>
+          </View>
+          <View style={styles.segmentContainer}>
+            {languageOptions.map((item) => {
+              const isSelected = selectedLocale.toLowerCase() === item.code;
+              return (
+                <Pressable
+                  key={item.code}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: isSelected }}
+                  onPress={() => void setLocale(item.code)}
+                  style={[
+                    styles.segmentOption,
+                    {
+                      backgroundColor: isSelected
+                        ? colors.primary
+                        : colors.background,
+                      borderColor: isSelected ? colors.primary : colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.segmentLabel,
+                      {
+                        color: isSelected ? colors.onPrimary : colors.text,
+                        marginLeft: 0,
+                        fontWeight: isSelected ? '700' : '600',
+                      },
+                    ]}
+                  >
+                    {item.native}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
         {/* Staging-Only QA Country Override (never shown in production) */}
         {ATELIER_ENV === 'staging' ? (
           <View
@@ -438,6 +517,29 @@ export default function SettingsScreen() {
               Bookmarks module: {bookmarksEnabled ? 'On' : 'Off'} · Ads master:{' '}
               {adsEnabled ? 'On' : 'Off'}
             </Text>
+            <Pressable
+              onPress={() => {
+                void AsyncStorage.removeItem('q9_first_run_v1_done')
+                  .catch(() => {})
+                  .finally(() => {
+                    triggerFirstRunReplay();
+                    router.navigate('/');
+                  });
+              }}
+              style={({ pressed }) => [
+                styles.replayButton,
+                {
+                  backgroundColor: colors.background,
+                  borderColor: colors.primary,
+                  opacity: pressed ? 0.78 : 1,
+                },
+              ]}
+            >
+              <Ionicons name="sparkles-outline" size={16} color={colors.primary} />
+              <Text style={[styles.replayButtonText, { color: colors.primary }]}>
+                Replay First-Run Flow (Paywall → Language → Steps)
+              </Text>
+            </Pressable>
           </View>
         ) : null}
 
@@ -635,6 +737,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 18,
     paddingVertical: 8,
+  },
+  replayButton: {
+    marginTop: 12,
+    height: 40,
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+  },
+  replayButtonText: {
+    fontSize: 12.5,
+    fontWeight: '700',
   },
   footerText: {
     fontSize: 12,
